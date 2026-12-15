@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS friends(
   b INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
   ok INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, PRIMARY KEY(a,b));
 CREATE INDEX IF NOT EXISTS friends_b ON friends(b);
+CREATE TABLE IF NOT EXISTS visits(
+  player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, day INTEGER NOT NULL, PRIMARY KEY(player,day)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS visits_day ON visits(day);
 """
 
 LOCK = threading.Lock()
@@ -143,6 +146,27 @@ def state(c, uid):
             "incoming": [dict(r) for r in inc], "outgoing": [dict(r) for r in out]}
 
 
+def day_of(t):
+    """Номер дня по московскому времени."""
+    return (t + 3 * 3600) // 86400
+
+
+def totals(c, now):
+    """Сколько всего игроков, сколько активных и сколько вернулось на следующий день."""
+    def seen(days):
+        return c.execute("SELECT COUNT(*) FROM players WHERE seen>?", (now - days * 86400,)).fetchone()[0]
+    today, start = day_of(now), c.execute("SELECT MIN(day) FROM visits").fetchone()[0]
+    new = back = 0
+    if start is not None:     # считаем новичков за 30 дней, у которых следующий день уже закончился
+        for p in c.execute("SELECT id,created FROM players WHERE created>?", (now - 31 * 86400,)).fetchall():
+            d = day_of(p["created"])
+            if start <= d < today - 1:
+                new += 1
+                back += 1 if c.execute("SELECT 1 FROM visits WHERE player=? AND day=?", (p["id"], d + 1)).fetchone() else 0
+    return {"total": c.execute("SELECT COUNT(*) FROM players").fetchone()[0],
+            "today": seen(1), "week": seen(7), "month": seen(30), "new": new, "back": back}
+
+
 def count(c, uid):
     return c.execute("SELECT COUNT(*) FROM friends WHERE a=? OR b=?", (uid, uid)).fetchone()[0]
 
@@ -176,6 +200,8 @@ def handle(c, uid, user, q):
         c.execute("UPDATE players SET lvl=?,stars=?,boss=?,three=?,c2=?,tangram=?,bus=?,best=?,seen=? WHERE id=?",
                   (max(1, num(s.get("lvl"), LEVELS)), num(s.get("stars"), LEVELS * 3), num(s.get("boss"), 25), num(s.get("three"), LEVELS),
                    num(s.get("c2"), LEVELS), num(s.get("tangram"), 2000), num(s.get("bus"), 2000), json.dumps(best, separators=(",", ":")), now, uid))
+        c.execute("INSERT OR IGNORE INTO visits VALUES(?,?)", (uid, day_of(now)))
+        c.execute("DELETE FROM visits WHERE day<?", (day_of(now) - 60,))
         return state(c, uid)
     me = get(c, uid)
     if op == "who":                                   # чья ссылка-приглашение
@@ -209,10 +235,7 @@ def handle(c, uid, user, q):
         if not me["admin"]:
             raise Err("forbidden", 403)
         rows = c.execute("SELECT * FROM players ORDER BY seen DESC LIMIT 300").fetchall()
-        day = now - 86400
-        return {"total": c.execute("SELECT COUNT(*) FROM players").fetchone()[0],
-                "today": c.execute("SELECT COUNT(*) FROM players WHERE seen>?", (day,)).fetchone()[0],
-                "week": c.execute("SELECT COUNT(*) FROM players WHERE seen>?", (now - 7 * 86400,)).fetchone()[0],
+        return {**totals(c, now),
                 "players": [dict(public(p), created=p["created"]) for p in rows]}
     else:
         raise Err("op")
@@ -302,7 +325,9 @@ def cli(a):
     c = connect()
     if a[0] == "players":
         rows = c.execute("SELECT * FROM players ORDER BY seen DESC").fetchall()
-        print(f"Всего игроков: {len(rows)}\n{'Ник':<15}{'Код':<8}{'Уровень':>8}{'Звёзды':>8}{'Глава 2':>9}{'Tangram':>9}{'Bus Out':>9}  Был в игре")
+        t = totals(c, int(time.time()))
+        print(f"Всего игроков: {t['total']}, за сутки: {t['today']}, за неделю: {t['week']}, за месяц: {t['month']}")
+        print(f"Вернулись на следующий день: {t['back']} из {t['new']}\n{'Ник':<15}{'Код':<8}{'Уровень':>8}{'Звёзды':>8}{'Глава 2':>9}{'Tangram':>9}{'Bus Out':>9}  Был в игре")
         for p in rows:
             print(f"{p['nick']:<15}{p['code']:<8}{p['lvl']:>8}{p['stars']:>8}{p['c2']:>9}{p['tangram']:>9}{p['bus']:>9}  {ago(p['seen'])}{'  (админ)' if p['admin'] else ''}")
     elif a[0] == "admin" and len(a) == 2:

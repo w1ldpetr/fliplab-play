@@ -37,6 +37,19 @@ try:
     ok('players only for admin',api(a,'players').get('error')=='forbidden');o=subprocess.run([sys.executable,SP,'admin',A['code']],env=env,capture_output=True,text=True).stdout;ok('cli admin: '+o.strip(),api(a,'players').get('total')==3)
     print(subprocess.run([sys.executable,SP,'players'],env=env,capture_output=True,text=True).stdout)
     api(c,'delete');ok('delete removes player and requests',api(a,'players')['total']==2 and not api(a,'sync',s={'lvl':30,'stars':80,'best':{'1':2}})['incoming'])
+    # старая база и возвраты: день 0 и день 1 считаем по журналу посещений
+    import sqlite3
+    def q(x,*p):
+        d=sqlite3.connect(T+'/x.db');r=d.execute(x,p).fetchall();d.commit();d.close();return r
+    t=api(a,'players');ok('counters '+str({k:t[k] for k in('total','today','week','month','new','back')}),t['month']==2 and t['new']==0)
+    now=int(time.time());D=(now+10800)//86400
+    for i,(age,visit) in enumerate(((3,1),(3,0),(5,1),(10,0),(1,1),(40,1))):
+        q("INSERT INTO players(id,code,invite,nick,nick_lc,created,seen) VALUES(?,?,?,?,?,?,?)",900+i,f'ZZZZZ{i}',f'i{i}',f'zz{i}',f'zz{i}',now-age*86400,now-(8 if i==3 else 0)*86400)
+        q("INSERT INTO visits VALUES(?,?)",900+i,D-age)
+        if visit:q("INSERT OR IGNORE INTO visits VALUES(?,?)",900+i,D-age+1)
+    t=api(a,'players');ok('next-day return 2 of 4, week without the 8-day one',(t['new'],t['back'])==(4,2) and t['month']-t['week']==1)
+    api(a,'sync',s={'lvl':30,'stars':80,'best':{'1':2}});ok('visit logged once a day',q("SELECT COUNT(*) FROM visits WHERE player=1 AND day=?",D)==[(1,)])
+    q("PRAGMA foreign_keys=ON");q("DELETE FROM visits WHERE player>=900");q("DELETE FROM players WHERE id>=900")
     ok('rate limit',[api(init(50,'Spam'),'sync') for _ in range(62)][-1].get('error')=='slow')
     # ---- игра ----
     with sync_playwright() as p:
@@ -56,7 +69,7 @@ try:
         h.evaluate("FLTG.back()");h.evaluate("startLevel(1);st.status='play';render();var q=SOL[1].split(',');q.forEach(x=>{var m=x.slice(1).split('.').map(Number);tryMove(st,m[0],m[1],m[2],null)});render()");h.wait_for_timeout(2500);ok('level 1 result reached server',api(a,'players')['players'][0]['nick'] in('Anya',))
         g.evaluate("FLON.sync().then(()=>showFriends())");g.wait_for_timeout(700);ok('friend listed','Anya' in g.inner_text('#soc'));g.screenshot(path='/tmp/f4.png');g.click('#soc .frow:not(.me)');g.wait_for_timeout(200);ok('friend profile','Tangram' in g.inner_text('#soc'));g.screenshot(path='/tmp/f5.png')
         g.evaluate("showHome();startLevel(1);st.status='play';render();var q=SOL[1].split(',');q.forEach(x=>{var m=x.slice(1).split('.').map(Number);tryMove(st,m[0],m[1],m[2],null)});render()");g.wait_for_timeout(600);ok('win screen shows friends','Anya' in g.inner_text('#ov'));g.screenshot(path='/tmp/f6.png')
-        subprocess.run([sys.executable,SP,'admin',code],env=env,capture_output=True);g.evaluate("FLON.sync().then(()=>{showHome();showProfile('me')})");g.wait_for_timeout(600);g.click('[data-o=players]');g.wait_for_timeout(500);ok('admin sees everyone','FlipPetr' in g.inner_text('#soc'));g.screenshot(path='/tmp/f7.png')
+        subprocess.run([sys.executable,SP,'admin',code],env=env,capture_output=True);g.evaluate("FLON.sync().then(()=>{showHome();showProfile('me')})");g.wait_for_timeout(600);g.click('[data-o=players]');g.wait_for_timeout(500);ok('admin sees everyone and month','FlipPetr' in g.inner_text('#soc') and 'last 30 days' in g.inner_text('#soc') and 'next day' in g.inner_text('#soc'));g.screenshot(path='/tmp/f7.png')
         g.evaluate("FLTG.back();showProfile('me')");g.click('[data-o=nickform]');g.fill('#ofield','Dim_77');g.click('[data-o=nick]');g.wait_for_timeout(500);ok('nick changed in game','Dim_77' in g.inner_text('#soc') and g.locator('[data-o=nickform]').count()==0)
         g.evaluate("LANG='ru';showHome();showFriends()");g.wait_for_timeout(500);ok('russian texts','Пригласить друга' in g.inner_text('#soc'));g.screenshot(path='/tmp/f8.png')
         srv.terminate();srv.wait();g.evaluate("showHome();showFriends()");g.wait_for_timeout(700);ok('server down: message, game alive',g.locator('.toast').count()==1);g.evaluate("showHome()");g.click('[data-h=play]',force=True);ok('map opens without server',not g.locator('#map').is_hidden());ok('no page errors '+str(g.errs+h.errs),not(g.errs+h.errs));br.close()
