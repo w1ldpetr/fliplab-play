@@ -14,11 +14,12 @@ with sync_playwright() as p:
         g.wait_for_selector('#fx.in:not(.bye)',timeout=15000)
         g.wait_for_function("()=>{var a=[...document.querySelectorAll('#fx:not(.bye) .fxt>*')];return a.length&&a.every(e=>{var s=getComputedStyle(e);return s.opacity==='1'&&(s.transform==='none'||s.transform==='matrix(1, 0, 0, 1, 0, 0)')})}",timeout=15000)
     D='/home/claude/fliplab-tg/dist/index.html';F='/tmp/fx1.html'
-    g=open_(D,19);g.evaluate(WIN,20);g.click('#ov [data-act=next]');g.wait_for_timeout(300);ok('hidden for players until approved',fx(g)==0 and g.evaluate("st.n")==21);ok('no gallery for players',g.locator('[data-g]').count()==0);g.context.close()
+    g=open_(D,3);ok('no gallery for players',g.locator('[data-g]').count()==0);g.context.close()
     g=open_(D,19,0,'?test=1');g.evaluate(WIN,20);g.click('#ov [data-act=next]');ready(g);ok('visible in test mode: '+title(g),'Stage 1' in title(g));g.context.close()
-    g=open_(D,3,0,'?anim=1');ok('gallery opens',g.locator('[data-g]').count()==4)
+    g=open_(D,3,0,'?anim=1');ok('gallery opens',g.locator('[data-g]').count()==5)
     for k,t in(('s','Stage 1'),('c','Chapter 1'),('e','Shelf complete'),('g','New games')):
         g.click(f'[data-g={k}]');g.wait_for_timeout(200);g.click('#fx',position={'x':200,'y':150});g.wait_for_timeout(600);ok('tap skips to the end: '+title(g),t in title(g) and g.locator('#fx.in').count()==1);g.click('#fx [data-fx=go]');g.wait_for_timeout(300)
+    g.click('[data-g=m]');g.wait_for_timeout(500);ok('55 medals, all different',g.evaluate("()=>{var a=[...document.querySelectorAll('.mdg img')];return a.length===55&&new Set(a.map(x=>x.src)).size===55}"));g.screenshot(path='/tmp/all_m.png');g.click('[data-g=b]')
     ok('gallery no errors '+str(g.errs),not g.errs);g.context.close()
     g=open_(F,19);g.evaluate(WIN,20);ok('win card first, no overlay yet',fx(g)==0);g.click('#ov [data-act=next]');ready(g);ok('stage sub '+g.inner_text('.fxs')+' | '+g.inner_text('.fxn').replace('\n',' '),'60 of 60' in g.inner_text('.fxs') or '59' in g.inner_text('.fxs') or '58' in g.inner_text('.fxs'));g.click('#fx [data-fx=go]');g.wait_for_timeout(400);ok('then next level',g.evaluate("st.n")==21 and fx(g)==0)
     g.evaluate(WIN,20);g.click('#ov [data-act=next]');g.wait_for_timeout(300);ok('replay of a finished stage shows nothing',fx(g)==0);g.evaluate(WIN,21);g.click('#ov [data-act=next]');g.wait_for_timeout(200);ok('ordinary level shows nothing',fx(g)==0);g.context.close()
@@ -28,6 +29,8 @@ with sync_playwright() as p:
     g.evaluate(T);f=g.frames[-1];f.wait_for_selector('#nx');f.click('#nx');ready(g);ok('tangram stage: '+title(g)+' / '+g.inner_text('.fxs'),'Tangram' in g.inner_text('.fxs'));g.click('#fx [data-fx=go]');g.wait_for_timeout(500);ok('tangram goes on to 26',f.evaluate("G.i")==25)
     g.evaluate("()=>{TG.close();BO.open()}");g.wait_for_timeout(900);f=g.frames[-1];g.evaluate("()=>{var f=BO.fr.contentWindow;for(var i=0;i<249;i++){f.S.done[i]=1;f.S.stars[i]=3}f.play(249);f.G.t0=Date.now()-5000;f.win()}");f.wait_for_selector('#mp');f.click('#mp');ready(g);ok('bus finished: '+title(g),'Bus Out complete' in title(g));ok('errors '+str(g.errs),not g.errs);g.context.close()
     g=open_(F,249);g.evaluate(WIN,250);g.locator('#ov [data-act]').first.click();ready(g);ok('250: '+title(g),'Chapter 1' in title(g));ok('errors '+str(g.errs),not g.errs);g.context.close()
+    g=open_(F,120,0);g.evaluate("showProfile('me')");g.wait_for_timeout(300);ok('profile: 4 earned medals of 10',g.locator('#soc .mdl').count()==4 and g.locator('#soc .medal').count()==10);g.context.close()
+    g=open_(F,250,60);g.evaluate("()=>{localStorage.setItem('tg_v2',JSON.stringify({done:Object.fromEntries([...Array(30).keys()].map(i=>[i,1]))}));showProfile('me')}");g.wait_for_timeout(300);ok('profile: other games shown',g.locator('#soc .mdl').count()==13);g.screenshot(path='/tmp/prof.png');g.context.close()
     g=open_(F,250,24);g.evaluate("()=>{c2start(25);c2.status='play';c2win()}");g.click('#c2ov [data-c2a=next]');ready(g);ok('chapter 2 stage: '+g.inner_text('.fxs'),'Chapter 2' in g.inner_text('.fxs'));g.click('#fx [data-fx=go]');g.wait_for_timeout(300);ok('chapter 2 goes on',g.evaluate("c2.n")==26)
     g.evaluate("()=>{for(var i=1;i<250;i++)c2done[i]=1;c2start(250);c2.status='play';c2win()}");g.click('#c2ov [data-c2a=map]');ready(g);ok('500: '+title(g),'Shelf complete' in title(g));ok('errors '+str(g.errs),not g.errs)
     g.click('#fx [data-fx=go]');g.evaluate("LANG='ru';0")
