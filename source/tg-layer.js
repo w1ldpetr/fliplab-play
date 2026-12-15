@@ -16,7 +16,7 @@ if(inTg){try{W.ready();W.expand();
 }
 // ---------- кнопка «Назад» ----------
 function frame(id,G){var w=$(id);return !w.hidden&&G.fr&&G.fr.contentWindow;}
-function back(){var f;
+function back(){var f;if(window.FX&&FX.active()){FX.skip();return;}
  if((f=frame('tg',TG))||(f=frame('bo',BO))){if(f.document.querySelector('.tmap'))f.home();else{f.stop();f.map();}return;}
  if(!$('sheet').hidden){$('sheet').hidden=true;showHome();return;}
  if(!$('soc').hidden||!$('map').hidden){showHome();return;}
@@ -67,7 +67,7 @@ async function start(){if(!v('6.9'))return;var sp=document.createElement('div');
    if(sy&&sy.ts===c.ts)last=c.data;}
   can=true;hide();push();return;}catch(e){await new Promise(function(r){setTimeout(r,3000);});}}
  hide();}
-window.FLTG={push:push,snap:snap,back:back,state:function(){return{inTg:inTg,can:can,slot:slot};}};
+window.FLTG={buzz:buzz,push:push,snap:snap,back:back,state:function(){return{inTg:inTg,can:can,slot:slot};}};
 if(inTg){start();setInterval(push,4000);document.addEventListener('visibilitychange',function(){if(document.hidden)push();});}
 syncBack();
 })();
