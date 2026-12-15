@@ -1,5 +1,5 @@
 // Сборка версии для Telegram из полной версии игры (orig.html) и выпускных правок iOS-сборки.
-const fs=require('fs');const O=fs.readFileSync('orig.html','utf8').split('\n');const I=fs.readFileSync('/home/claude/fliplab-ios/www/index.html','utf8').split('\n');
+const fs=require('fs');const O=fs.readFileSync('orig.html','utf8').split('\n');const I=fs.readFileSync('ios_base.html','utf8').split('\n');
 const ok=(c,m)=>{if(!c)throw new Error(m)};
 const only=(a,s)=>{const r=a.map((l,i)=>l.startsWith(s)?i:-1).filter(i=>i>=0);ok(r.length===1,s+' -> '+r.length);return r[0]};
 const take=(s)=>{O[only(O,s)]=I[only(I,s)]};
