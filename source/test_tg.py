@@ -17,7 +17,7 @@ def ctx(b,w=402,h=700):
         if t=='web_app_invoke_custom_method':
             r=method(d['method'],d['params']); return None if r is None else json.dumps({'req_id':d['req_id'],**r})
     c.expose_binding('__pe',pe)
-    c.add_init_script("if(window===top)window.TelegramWebviewProxy={postEvent:(t,d)=>{__pe(t,d).then(r=>{if(r)setTimeout(()=>Telegram.WebView.receiveEvent('custom_method_invoked',JSON.parse(r)),20)})}}")
+    c.add_init_script("if(window===top&&!localStorage.fl_online)localStorage.fl_online='0'");c.add_init_script("if(window===top)window.TelegramWebviewProxy={postEvent:(t,d)=>{__pe(t,d).then(r=>{if(r)setTimeout(()=>Telegram.WebView.receiveEvent('custom_method_invoked',JSON.parse(r)),20)})}}")
     return c
 def page(c,h=H,q=''):
     g=c.new_page();g.errs=[];g.on('pageerror',lambda e:g.errs.append(str(e)));g.on('requestfailed',lambda r:g.errs.append(r.url));g.on('request',lambda r:None if r.url.startswith(('http://127','data:','blob:','about:')) else g.errs.append('EXT '+r.url))
@@ -29,7 +29,7 @@ with sync_playwright() as p:
     ok('ready/expand/swipes/orientation',all(x in names() for x in['web_app_ready','web_app_expand','web_app_setup_swipe_behavior','web_app_toggle_orientation_lock']))
     ok('name from Telegram, escaped: '+g.inner_text('.prof'),'Пётр' in g.inner_text('.prof') and '<' not in g.inner_text('.prof'))
     ok('new player starts at level 1','Level 1' in g.inner_text('#home') and g.locator('[data-tg=lock]').count()==2)
-    ok('no friends button/no test tools',g.locator('[data-h=friends]').count()==0)
+    ok('friends button once',g.locator('[data-h=friends]').count()==1)
     g.screenshot(path='/tmp/s1.png')
     if not g.locator('#sheet').is_hidden():g.evaluate("$('sheet').hidden=true")
     g.click('[data-h=settings]');t=g.inner_text('#sheet');ok('settings clean: '+repr(t[:60]),'Test' not in t and 'bag' not in t.lower());ok('back shown',events[-1] and any(e==('web_app_setup_back_button',{'is_visible':True}) for e in events));g.screenshot(path='/tmp/s2.png')
