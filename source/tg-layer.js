@@ -45,7 +45,7 @@ var r1=render;render=function(){var r=r1.apply(this,arguments);fit();return r;};
 window.addEventListener('resize',function(){fit();});
 // ---------- облако Telegram ----------
 // В облаке два набора кусочков (a и b): новый пишется в свободный, потом переключается метка. Обрыв связи не портит старую копию.
-var KEYS=['fl_lang','s4done','s4seen','s7stars','s6lives','s8name','s8code','s9bag','s9gift','c2done','c2best','c2stars','tg_v2','bo_v1'],PART=3500;
+var KEYS=['fl_lang','s4done','s4seen','s7stars','s6lives','s8name','s8code','s9bag','s9gift','c2done','c2best','c2stars','tg_v2','bo_v1','fl_best','fl_online'],PART=3500;
 function snap(){var o={};KEYS.forEach(function(k){var x=localStorage.getItem(k);if(x!==null)o[k]=x;});return JSON.stringify(o);}
 function score(s){var n=0;try{var o=JSON.parse(s),c=function(x){return x?Object.keys(x).length:0;},p=function(k){return o[k]?JSON.parse(o[k]):null;};
  n=c(p('s4done'))+c(p('c2done'));['tg_v2','bo_v1'].forEach(function(k){var q=p(k);if(q)n+=c(q.done);});}catch(e){}return n;}
