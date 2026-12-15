@@ -17,7 +17,7 @@ def ctx(b,w=402,h=700):
         if t=='web_app_invoke_custom_method':
             r=method(d['method'],d['params']); return None if r is None else json.dumps({'req_id':d['req_id'],**r})
     c.expose_binding('__pe',pe)
-    c.add_init_script("if(window===top&&!localStorage.fl_online)localStorage.fl_online='0'");c.add_init_script("if(window===top)window.TelegramWebviewProxy={postEvent:(t,d)=>{__pe(t,d).then(r=>{if(r)setTimeout(()=>Telegram.WebView.receiveEvent('custom_method_invoked',JSON.parse(r)),20)})}}")
+    c.add_init_script("if(window===top&&!localStorage.fl_online)localStorage.fl_online='off'");c.add_init_script("if(window===top)window.TelegramWebviewProxy={postEvent:(t,d)=>{__pe(t,d).then(r=>{if(r)setTimeout(()=>Telegram.WebView.receiveEvent('custom_method_invoked',JSON.parse(r)),20)})}}")
     return c
 def page(c,h=H,q=''):
     g=c.new_page();g.errs=[];g.on('pageerror',lambda e:g.errs.append(str(e)));g.on('requestfailed',lambda r:g.errs.append(r.url));g.on('request',lambda r:None if r.url.startswith(('http://127','data:','blob:','about:')) else g.errs.append('EXT '+r.url))

@@ -10,8 +10,8 @@ W=T+'/w';shutil.copytree('dist',W);subprocess.run(['node','build_tg.js'],env=dic
 web=subprocess.Popen([sys.executable,'-m','http.server','8124','-d',W],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 res=[]
 def ok(n,c):res.append(bool(c));print('OK ' if c else 'FAIL',n)
-def init(uid,name,sp='',age=0,bot=BOT,key=K):
-    d={'user':json.dumps({'id':uid,'first_name':name},ensure_ascii=False),'auth_date':str(int(time.time())-age),'chat_type':'private'}
+def init(uid,name,sp='',age=0,bot=BOT,key=K,lang=''):
+    d={'user':json.dumps(dict({'id':uid,'first_name':name},**({'language_code':lang} if lang else {})),ensure_ascii=False),'auth_date':str(int(time.time())-age),'chat_type':'private'}
     if sp:d['start_param']=sp
     t=bot+':WebAppData\n'+'\n'.join(f'{k}={d[k]}' for k in sorted(d))
     d['hash']='0'*64;d['signature']=base64.urlsafe_b64encode(key.sign(t.encode())).decode().rstrip('=');return urllib.parse.urlencode(d)
@@ -61,11 +61,17 @@ try:
             g.goto(ORI+'/index.html#'+urllib.parse.urlencode({'tgWebAppData':i,'tgWebAppVersion':'6.1','tgWebAppPlatform':'ios','tgWebAppThemeParams':'{}'}));g.wait_for_timeout(900);return g
         H="var d=new Date(),k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();if(!localStorage.s9gift)localStorage.s9gift=JSON.stringify({last:k,day:1});"
         P=lambda n:H+"if(!localStorage.s4done){var o={},s={};for(var i=1;i<=%d;i++){o[i]=true;s[i]=3}localStorage.s4done=JSON.stringify(o);localStorage.s7stars=JSON.stringify(s);}"%n
-        g=dev(init(10,'Дима'),H);ok('new player is not asked before level 1',g.locator('#sheet').is_hidden());n0=api(a,'players')['total'];ok('nothing sent before consent',n0==3);g.context.close()
-        g=dev(init(10,'Дима'),P(12));ok('asked after level 1','Play with friends' in g.inner_text('#sheet'));g.screenshot(path='/tmp/f1.png');g.click('[data-o=yes]');g.wait_for_timeout(700);ok('nick on home: '+g.inner_text('.prof'),'Dima' in g.inner_text('.prof'))
+        g=dev(init(10,'Дима'),H);ok('newcomer sees the notice at once','Welcome' in g.inner_text('#sheet') and g.locator('[data-o=no]').count()==0);ok('nothing sent before the notice is closed',api(a,'players')['total']==3)
+        g.screenshot(path='/tmp/f0.png');g.click('[data-o=yes]');g.wait_for_timeout(700);t=api(a,'players');ok('player visible right after OK, level 1',t['total']==4 and t['players'][0]['lvl']==1)
+        g.click('[data-h=settings]');g.click('[data-o=wipe]');g.click('[data-o=wipe]');g.wait_for_timeout(600);ok('deleted in settings',api(a,'players')['total']==3);g.reload();g.wait_for_timeout(900);g.evaluate("showHome()");ok('after deletion nothing is asked or sent',g.locator('#sheet').is_hidden() and api(a,'players')['total']==3)
+        g.click('[data-h=friends]');ok('can come back via Friends',g.locator('[data-o=yes]').count()==1);g.click('[data-o=no]');ok('cancel works',g.locator('#sheet').is_hidden());g.context.close()
+        g=dev(init(12,'Оля'),P(9)+"if(!localStorage.fl_online)localStorage.fl_online='0';");ok('who said Not now sees the new notice','Welcome' in g.inner_text('#sheet') and api(a,'players')['total']==3);g.click('[data-o=yes]');g.wait_for_timeout(700);ok('and is listed after OK',api(a,'players')['players'][0]['nick']=='Player' or api(a,'players')['total']==4);g.context.close()
+        g=dev(init(14,'Ира',lang='ru'),H);ok('Russian Telegram gets a Russian notice','Добро пожаловать' in g.inner_text('#sheet') and 'Понятно' in g.inner_text('#sheet'));g.wait_for_timeout(300);g.screenshot(path='/tmp/f9.png');g.context.close()
+        g=dev(init(13,'Игорь'));ok('gift waits for the notice','Welcome' in g.inner_text('#sheet'));g.click('[data-o=yes]');g.wait_for_timeout(300);ok('gift comes next',not g.locator('#sheet').is_hidden() and 'Welcome' not in g.inner_text('#sheet'));g.wait_for_timeout(500);g.context.close()
+        g=dev(init(10,'Дима'),P(12));ok('notice for a player with progress','Welcome' in g.inner_text('#sheet'));g.screenshot(path='/tmp/f1.png');g.click('[data-o=yes]');g.wait_for_timeout(700);ok('nick on home: '+g.inner_text('.prof'),'Dima' in g.inner_text('.prof'))
         code=g.evaluate("FLON.state().me.code");inv=g.evaluate("FLON.state().me.invite");g.click('[data-h=friends]');g.wait_for_timeout(500);ok('empty friends screen','No friends yet' in g.inner_text('#soc'));g.screenshot(path='/tmp/f2.png')
         ev.clear();g.click('[data-o=invite]');g.wait_for_timeout(300);ok('invite opens Telegram share '+str([e for e in ev if 'link' in e[0]])[:170],any('f_'+inv in str(e) for e in ev))
-        h=dev(init(11,'Аня','f_'+inv),H);ok('invited newcomer asked at once','Play with friends' in h.inner_text('#sheet'));h.click('[data-o=yes]');h.wait_for_timeout(900);ok('invitation names the friend','Dima' in h.inner_text('#sheet'));h.screenshot(path='/tmp/f3.png');h.click('[data-o=join]');h.wait_for_timeout(700);ok('friends at once','Dima' in h.inner_text('#soc'))
+        h=dev(init(11,'Аня','f_'+inv),H);ok('invited newcomer sees notice','Welcome' in h.inner_text('#sheet'));h.click('[data-o=yes]');h.wait_for_timeout(900);ok('invitation names the friend','Dima' in h.inner_text('#sheet'));h.screenshot(path='/tmp/f3.png');h.click('[data-o=join]');h.wait_for_timeout(700);ok('friends at once','Dima' in h.inner_text('#soc'))
         h.evaluate("FLTG.back()");h.evaluate("startLevel(1);st.status='play';render();var q=SOL[1].split(',');q.forEach(x=>{var m=x.slice(1).split('.').map(Number);tryMove(st,m[0],m[1],m[2],null)});render()");h.wait_for_timeout(2500);ok('level 1 result reached server',api(a,'players')['players'][0]['nick'] in('Anya',))
         g.evaluate("FLON.sync().then(()=>showFriends())");g.wait_for_timeout(700);ok('friend listed','Anya' in g.inner_text('#soc'));g.screenshot(path='/tmp/f4.png');g.click('#soc .frow:not(.me)');g.wait_for_timeout(200);ok('friend profile','Tangram' in g.inner_text('#soc'));g.screenshot(path='/tmp/f5.png')
         g.evaluate("showHome();startLevel(1);st.status='play';render();var q=SOL[1].split(',');q.forEach(x=>{var m=x.slice(1).split('.').map(Number);tryMove(st,m[0],m[1],m[2],null)});render()");g.wait_for_timeout(600);ok('win screen shows friends','Anya' in g.inner_text('#ov'));g.screenshot(path='/tmp/f6.png')

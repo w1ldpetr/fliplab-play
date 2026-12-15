@@ -8,7 +8,9 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.ch
 function ls(k,x){try{if(x===undefined)return localStorage.getItem(k);localStorage.setItem(k,x);}catch(e){return null;}}
 var me=null,inc=[],out=[],COL=['#E5484D','#5B9BD5','#9B6CC9','#E07A1F','#3FB37F','#E66FA8','#4D7C8A','#B8901A'],invite=null,busy=false,loaded=false;
 try{var sp=(W.initDataUnsafe&&W.initDataUnsafe.start_param)||'';if(/^f_[A-Z0-9]{10}$/.test(sp)&&ls('fl_inv')!==sp)invite=sp.slice(2);}catch(e){}
+// fl_online: '1' — видел сообщение и согласен; 'off' — сам удалил профиль, больше ничего не отправляем; пусто или старый ответ '0' — показать сообщение.
 function agreed(){return ls('fl_online')==='1';}
+function need(){return !agreed()&&ls('fl_online')!=='off';}
 // ---------- лучшие ходы на уровне ----------
 var best={};try{best=JSON.parse(ls('fl_best')||'{}');}catch(e){}
 var r0=render;render=function(){var r=r0.apply(this,arguments);if(st&&st.status==='win'&&!st.sentBest){st.sentBest=true;if(!(best[st.n]<=st.used)){best[st.n]=st.used;ls('fl_best',JSON.stringify(best));}later();}return r;};
@@ -35,13 +37,16 @@ winFriends=function(Lv,used){var rows=friendsOn(Lv.level).map(function(x){return
  var b=rows[0];return h+'</div>'+(b.me?'':'<p class="wfb">'+esc(b.n)+': '+b.m+' '+pl(b.m)+L('. Попробуешь догнать?','. Can you catch up?')+'</p>');};
 // ---------- согласие ----------
 function box(h){$('sheet').innerHTML='<div class="sbox"><div class="grab"></div>'+h+'</div>';$('sheet').dataset.after='';$('sheet').hidden=false;}
-function ask(){box('<h2>'+L('Играть с друзьями?','Play with friends?')+'</h2><p>'+L('Друзья увидят твой ник, уровень и звёзды. Создатель игры видит их в общем списке игроков. Удалить всё можно в настройках.','Friends will see your nickname, level and stars. The game’s creator sees them in the list of all players. You can delete everything in Settings.')+'</p><button class="sbtn" data-o="yes">'+L('Да, играть вместе','Yes, play together')+'</button><button class="sbtn alt" data-o="no">'+L('Не сейчас','Not now')+'</button>');}
+var from='';
+// Это сообщение должно быть понятно сразу, поэтому берём язык Telegram, даже если игра на английском.
+function N(ru,en){var c='';try{c=W.initDataUnsafe.user.language_code||'';}catch(e){}return LANG==='ru'||/^ru/.test(c)?ru:en;}
+function ask(f){from=f;box('<h2>'+N('Добро пожаловать в FlipLab!','Welcome to FlipLab!')+'</h2><p>'+N('Создатель игры видит ник, уровень и звёзды всех игроков, чтобы делать игру лучше. Другие игроки увидят их, только если вы станете друзьями.','The game’s creator sees every player’s nickname, level and stars to make the game better. Other players see yours only if you become friends.')+'</p><button class="sbtn" data-o="yes">'+N('Понятно','Got it')+'</button>'+(f==='start'?'':'<button class="sbtn txt" data-o="no">'+N('Отмена','Cancel')+'</button>')+'<p class="fnote">'+N('Удалить свой профиль можно в настройках','You can delete your profile in Settings')+'</p>');}
 async function askInvite(){var c=invite;invite=null;ls('fl_inv','f_'+c);try{if(!loaded)await sync();var p=await api('who',{q:c});if(p.code===myCode||FR.some(function(f){return f.id===p.code;}))return;
  box('<h2>'+L('Приглашение','Invitation')+'</h2><p><b>'+esc(p.nick)+'</b> '+L('зовёт тебя в друзья','invites you to be friends')+'</p><button class="sbtn" data-o="join" data-c="'+esc(c)+'">'+L('Добавить в друзья','Add friend')+'</button><button class="sbtn alt" data-o="x">'+L('Не надо','No, thanks')+'</button>');}catch(e){fail(e);}}
 // ---------- экраны ----------
 function dot(){var b=document.querySelector('#home [data-h=friends]');if(b)b.innerHTML=FRI+L('Друзья','Friends')+(inc.length?'<i class="dot"></i>':'');}
-var h0=showHome;showHome=function(){h0.apply(this,arguments);var g=document.querySelector('#home [data-h=gift]');if(g&&!document.querySelector('#home [data-h=friends]')){g.insertAdjacentHTML('afterend','<button class="setb" data-h="friends"></button>');dot();}
- if($('sheet').hidden){if(invite){if(agreed())askInvite();else ask();}else if(ls('fl_online')===null&&done[1])ask();}};
+var h0=showHome;showHome=function(){var g0=giftShown;if(need()||invite)giftShown=true;h0.apply(this,arguments);if(need()||invite)giftShown=g0;var g=document.querySelector('#home [data-h=gift]');if(g&&!document.querySelector('#home [data-h=friends]')){g.insertAdjacentHTML('afterend','<button class="setb" data-h="friends"></button>');dot();}
+ if($('sheet').hidden){if(invite){if(agreed())askInvite();else ask('invite');}else if(need())ask('start');}};
 function head(t,b){return '<div class="mh"><button class="rb" data-soc="'+b+'" aria-label="'+L('Назад','Back')+'">'+BACKI+'</button>'+t+'</div>';}
 function paint(){cancelDrag();stopTimer();var all=[{id:'me'}].concat(FR).map(function(x){return{id:x.id,p:person(x.id),s:statsOf(x.id)};});
  all.sort(function(a,b){return socTab==='stars'?(b.s.stars-a.s.stars||b.s.lvl-a.s.lvl):(b.s.lvl-a.s.lvl||b.s.stars-a.s.stars);});
@@ -56,7 +61,7 @@ function paint(){cancelDrag();stopTimer();var all=[{id:'me'}].concat(FR).map(fun
  h+='<button class="play wide" data-o="invite">'+L('Пригласить друга','Invite a friend')+'</button><button class="fadd" data-o="addform">'+L('+ Добавить по коду или нику','+ Add by code or nickname')+'</button>';
  if(out.length)h+='<p class="fnote">'+L('Ждут ответа: ','Waiting for an answer: ')+out.map(function(p){return esc(p.nick);}).join(', ')+'</p>';
  socOpen(h);}
-showFriends=function(){if(!agreed()){ask();return;}if(loaded){paint();sync().then(function(){if(!$('soc').hidden&&$('sheet').hidden&&$('soc').querySelector('[data-o=invite]'))paint();}).catch(fail);}
+showFriends=function(){if(!agreed()){ask('friends');return;}if(loaded){paint();sync().then(function(){if(!$('soc').hidden&&$('sheet').hidden&&$('soc').querySelector('[data-o=invite]'))paint();}).catch(fail);}
  else{socOpen(head(L('Друзья','Friends'),'home')+'<p class="fnote">'+L('Загружаю…','Loading…')+'</p>');sync().then(paint).catch(function(e){fail(e);if(!$('soc').hidden)showHome();});}};
 var p0=showProfile;showProfile=function(who,back){if(who==='me'&&!me)return p0(who,back);cancelDrag();stopTimer();var p=person(who),s=statsOf(who),m=who==='me';
  var h=head(m?L('Профиль','Profile'):L('Профиль друга','Friend’s profile'),back||'home')+'<div class="pcard">'+av(esc(p.l),p.c,64,true)+'<div class="pname">'+esc(p.n)+'</div><div class="psub">'+(m?(me&&me.nickFree?'<button class="plink" data-o="nickform">'+L('сменить ник','change nickname')+'</button>':''):L('уровень ','level ')+s.lvl)+'</div></div>';
@@ -76,8 +81,8 @@ function form(t,p,act,max,ph){box('<h2>'+t+'</h2><p>'+p+'</p><input id="ofield" 
 async function act(b){var a=b.dataset.o,c=b.dataset.c,f=$('ofield');
  var hide=function(){$('sheet').hidden=true;};
  try{
- if(a==='yes'){ls('fl_online','1');hide();await sync();if(invite)await askInvite();else if(!$('home').hidden)showHome();}
- else if(a==='no'){ls('fl_online','0');invite=null;hide();}
+ if(a==='yes'){var w=from;ls('fl_online','1');hide();if(w==='friends'){showFriends();return;}if(w==='invite'){await sync();await askInvite();if($('sheet').hidden)showHome();return;}showHome();sync().catch(function(){});}
+ else if(a==='no'){invite=null;hide();if(!$('home').hidden)showHome();}
  else if(a==='x')hide();
  else if(a==='join'){take(await api('join',{q:c}));hide();showFriends();}
  else if(a==='accept'){take(await api('accept',{q:c}));paint();}
@@ -90,7 +95,7 @@ async function act(b){var a=b.dataset.o,c=b.dataset.c,f=$('ofield');
  else if(a==='copy'){try{await navigator.clipboard.writeText(myCode);toast(L('Код скопирован','Code copied'));}catch(e){toast(myCode);}}
  else if(a==='invite'){var u='https://t.me/'+BOT+'?startapp=f_'+me.invite,t=L('Играй со мной в FlipLab!','Play FlipLab with me!');W.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(u)+'&text='+encodeURIComponent(t));}
  else if(a==='players')await players();
- else if(a==='wipe'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=L('Точно?','Sure?');return;}await api('delete');ls('fl_online','0');me=null;FR=[];inc=[];out=[];loaded=false;hide();showHome();toast(L('Профиль на сервере удалён','Online profile deleted'));}
+ else if(a==='wipe'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=L('Точно?','Sure?');return;}await api('delete');ls('fl_online','off');me=null;FR=[];inc=[];out=[];loaded=false;hide();showHome();toast(L('Профиль на сервере удалён','Online profile deleted'));}
  }catch(e){if(a==='yes'){showHome();}fail(e);}}
 var acting=false;['soc','sheet'].forEach(function(id){$(id).addEventListener('click',function(e){var b=e.target.closest('[data-o]');if(b){e.stopImmediatePropagation();e.preventDefault();if(acting)return;acting=true;act(b).finally(function(){acting=false;});return;}
  var m=e.target.closest('[data-soc=me]');if(m){e.stopImmediatePropagation();showProfile('me');}},true);});
